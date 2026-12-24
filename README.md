@@ -42,12 +42,12 @@ Die Karte lässt sich über **Karte hinzufügen** auswählen. Alle Optionen sind
 ```yaml
 type: custom:automation-area-card
 name: Automatisierungen
-popup_title: Automatisierungen Sebastian
+popup_title: Automatisierungen Kino
 icon: mdi:robot
 show_badge: true
 areas:
   - schlafzimmer
-  - sebastian
+  - kino
 ```
 
 ## Optionen
