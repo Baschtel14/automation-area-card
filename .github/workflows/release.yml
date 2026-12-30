@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag like 1.0.6 (or 1.0.6b1 for a beta) to publish a release
-# with the commits since the last one
+# with the text from CHANGELOG.md
 on:
   push:
     tags:
@@ -36,20 +36,33 @@ jobs:
             exit 1
           fi
 
+      - name: Read the changelog
+        run: |
+          # A beta uses the section of the version it leads to
+          version="${TAG%b*}"
+          awk -v heading="## $version" '
+            { sub(/\r$/, "") }
+            $0 == heading { found = 1; next }
+            /^## / || /^Older versions:/ { found = 0 }
+            found
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has no text under the heading \"## $version\""
+            exit 1
+          fi
+
       - name: Publish the release
         run: |
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "::notice::Release $TAG already exists, it is not changed"
             exit 0
           fi
-          # A beta lists the changes since the last tag, a stable release those since the last stable one
           if [[ "$TAG" == *b* ]]; then
             args=(--prerelease)
-            previous=$(git describe --tags --abbrev=0 --match '[0-9]*' "$TAG^")
           else
             args=(--latest)
-            previous=$(git describe --tags --abbrev=0 --match '[0-9]*' --exclude '*b*' "$TAG^")
           fi
-          git log --no-merges --reverse --format='- %s' "$previous..$TAG" > "$RUNNER_TEMP/commits.md"
+          # The "Full Changelog" link starts at the last stable version
+          previous=$(git describe --tags --abbrev=0 --match '[0-9]*' --exclude '*b*' "$TAG^")
           gh release create "$TAG" automation-area-card.js --verify-tag --title "v$TAG" \
-            --generate-notes --notes-start-tag "$previous" --notes-file "$RUNNER_TEMP/commits.md" "${args[@]}"
+            --generate-notes --notes-start-tag "$previous" --notes-file "$RUNNER_TEMP/notes.md" "${args[@]}"
