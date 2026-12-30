@@ -6,6 +6,12 @@ const fireEvent = (node, type, detail = {}) =>
 const esc = (s) =>
   String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+// Erlaubt eine Liste, einen einzelnen Bereich oder mehrere Bereiche mit Komma getrennt
+const toAreas = (areas) =>
+  (Array.isArray(areas) ? areas : String(areas ?? "").split(","))
+    .map((a) => String(a ?? "").trim())
+    .filter(Boolean);
+
 class AutomationAreaCard extends HTMLElement {
   constructor() {
     super();
@@ -92,7 +98,7 @@ class AutomationAreaCard extends HTMLElement {
 
   setConfig(config) {
     if (!config) throw new Error("Ungültige Konfiguration");
-    this._config = { name: "Automatisierungen", icon: "mdi:robot", show_badge: true, show_last_triggered: true, areas: [], ...config };
+    this._config = { name: "Automatisierungen", icon: "mdi:robot", show_badge: true, show_last_triggered: true, ...config, areas: toAreas(config.areas) };
     this._lastHtml = "";
     this._update();
   }
@@ -518,7 +524,7 @@ class AutomationAreaCardEditor extends HTMLElement {
       this.appendChild(form);
     }
     this._form.hass = this._hass;
-    this._form.data = this._config;
+    this._form.data = { ...this._config, areas: toAreas(this._config.areas) };
   }
 }
 

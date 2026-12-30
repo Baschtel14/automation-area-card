@@ -52,12 +52,22 @@ areas:
   - kino
 ```
 
+Mehrere Bereiche kannst du als Liste angeben (wie oben) oder mit Komma getrennt in einer Zeile. Für einen einzelnen Bereich reicht die Area-ID:
+
+```yaml
+areas: schlafzimmer, kino
+```
+
+```yaml
+areas: kino
+```
+
 ## Optionen
 
 | Option        | Typ               | Standard            | Beschreibung                                                                  |
 |---------------|-------------------|---------------------|-------------------------------------------------------------------------------|
 | `type`        | string            | **Pflicht**         | `custom:automation-area-card`                                                 |
-| `areas`       | Liste von Strings | `[]`                | **Area-IDs** (nicht die Anzeigenamen)                                         |
+| `areas`       | Liste oder string | `[]`                | Eine oder mehrere **Area-IDs** (nicht die Anzeigenamen), als Liste oder mit Komma getrennt |
 | `name`        | string            | `Automatisierungen` | Titel auf der Karte                                                           |
 | `popup_title` | string            | leer                | Titel des Popups. Leer = Karten-Titel plus Bereichsnamen                      |
 | `icon`        | string            | `mdi:robot`         | Icon im runden Symbol der Karte                                               |
