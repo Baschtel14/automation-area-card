@@ -14,8 +14,7 @@ A Home Assistant dashboard card that summarizes the automations of selected area
 - Tap an automation in the popup to open its details
 - Dialog on desktop, bottom sheet on mobile
 - Keyboard support
-
-The card's interface is currently in German only.
+- English and German, based on the language in your Home Assistant profile (English for all other languages)
 
 ## Installation
 
@@ -49,7 +48,7 @@ areas:
 |--------|---------|-------------|
 | `type` | **required** | `custom:automation-area-card` |
 | `areas` | `[]` | One or more **area IDs**, as a list or separated by commas (`bedroom, cinema`) |
-| `name` | `Automatisierungen` | Card title |
+| `name` | `Automations`, translated | Card title |
 | `popup_title` | card title and area names | Popup title |
 | `icon` | `mdi:robot` | Card icon |
 | `show_badge` | `true` | Show the total number of automations on the icon |

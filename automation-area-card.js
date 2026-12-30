@@ -1,10 +1,65 @@
-const CARD_VERSION = "1.0.6";
+const CARD_VERSION = "1.0.7b1";
 
 const fireEvent = (node, type, detail = {}) =>
   node.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
 
 const esc = (s) =>
   String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// Neue Sprache: einen Block mit denselben Schlüsseln ergänzen
+const TRANSLATIONS = {
+  en: {
+    title: "Automations",
+    active: "Active",
+    inactive: "Inactive",
+    all: "All",
+    no_areas: "No areas selected",
+    no_valid_areas: "No valid areas",
+    unknown_areas: "Unknown areas",
+    no_automations: "No automations in the selected areas.",
+    last_triggered: "Last triggered",
+    never_triggered: "Never triggered",
+    invalid_config: "Invalid configuration",
+    card_description: "Shows the automations of selected areas, with a popup to turn them on or off.",
+    editor: {
+      name: "Title (empty = automatic)",
+      popup_title: "Popup title (empty = automatic)",
+      icon: "Icon",
+      show_badge: "Show badge with total number",
+      show_last_triggered: "Show last triggered in popup",
+      areas: "Areas",
+    },
+  },
+  de: {
+    title: "Automatisierungen",
+    active: "Aktiv",
+    inactive: "Nicht aktiv",
+    all: "Alle",
+    no_areas: "Keine Bereiche ausgewählt",
+    no_valid_areas: "Keine gültigen Bereiche",
+    unknown_areas: "Unbekannte Bereiche",
+    no_automations: "Keine Automatisierungen in den ausgewählten Bereichen.",
+    last_triggered: "Zuletzt ausgelöst",
+    never_triggered: "Nie ausgelöst",
+    invalid_config: "Ungültige Konfiguration",
+    card_description: "Zeigt Automatisierungen ausgewählter Bereiche; Popup zum Aktivieren/Deaktivieren.",
+    editor: {
+      name: "Titel (leer = automatisch)",
+      popup_title: "Popup-Titel (leer = automatisch)",
+      icon: "Icon",
+      show_badge: "Badge mit Gesamtzahl anzeigen",
+      show_last_triggered: "Zuletzt ausgelöst im Popup anzeigen",
+      areas: "Bereiche",
+    },
+  },
+};
+
+// Sprache des Home-Assistant-Profils, sonst die des Browsers. Nicht übersetzte Sprachen fallen auf Englisch zurück.
+const getLang = (hass = document.querySelector("home-assistant")?.hass) => {
+  const lang = hass?.locale?.language || hass?.language || navigator.language || "en";
+  return Object.hasOwn(TRANSLATIONS, lang.split("-")[0]) ? lang : "en";
+};
+const getTexts = (hass) => TRANSLATIONS[getLang(hass).split("-")[0]];
 
 // Erlaubt eine Liste, einen einzelnen Bereich oder mehrere Bereiche mit Komma getrennt
 const toAreas = (areas) =>
@@ -93,12 +148,12 @@ class AutomationAreaCard extends HTMLElement {
   }
 
   static getStubConfig() {
-    return { name: "Automatisierungen", icon: "mdi:robot", show_badge: true, show_last_triggered: true, areas: [] };
+    return { icon: "mdi:robot", show_badge: true, show_last_triggered: true, areas: [] };
   }
 
   setConfig(config) {
-    if (!config) throw new Error("Ungültige Konfiguration");
-    this._config = { name: "Automatisierungen", icon: "mdi:robot", show_badge: true, show_last_triggered: true, ...config, areas: toAreas(config.areas) };
+    if (!config) throw new Error(getTexts(this._hass).invalid_config);
+    this._config = { icon: "mdi:robot", show_badge: true, show_last_triggered: true, ...config, areas: toAreas(config.areas) };
     this._lastHtml = "";
     this._update();
   }
@@ -165,13 +220,15 @@ class AutomationAreaCard extends HTMLElement {
       .sort((a, b) => {
         const na = this._hass.states[a].attributes.friendly_name || a;
         const nb = this._hass.states[b].attributes.friendly_name || b;
-        return na.localeCompare(nb, "de");
+        return na.localeCompare(nb, getLang(this._hass));
       });
   }
 
   _update() {
     if (!this._hass) return;
     const cfg = this._config;
+    const t = getTexts(this._hass);
+    const title = cfg.name || t.title;
     const areas = cfg.areas || [];
     const content = this.shadowRoot.getElementById("content");
     const known = areas.filter((a) => this._hass.areas?.[a]);
@@ -191,10 +248,10 @@ class AutomationAreaCard extends HTMLElement {
     let body = "";
     if (areas.length === 0) {
       body = main("mdi:alert-circle-outline", "var(--warning-color, #ff9800)",
-        cfg.name || "Automatisierungen", "Keine Bereiche ausgewählt");
+        title, t.no_areas);
     } else if (known.length === 0) {
       body = main("mdi:alert-circle-outline", "var(--error-color, #f44336)",
-        cfg.name || "Automatisierungen", `Keine gültigen Bereiche: ${unknown.join(", ")}`);
+        title, `${t.no_valid_areas}: ${unknown.join(", ")}`);
     } else {
       const ids = this._automations();
       const total = ids.length;
@@ -206,18 +263,18 @@ class AutomationAreaCard extends HTMLElement {
         : "var(--state-active-color, var(--primary-color))";
       const badge = cfg.show_badge !== false
         ? `<div class="badge">${total}</div>` : "";
-      body = main(cfg.icon || "mdi:robot", iconColor, cfg.name || "Automatisierungen", names, badge);
+      body = main(cfg.icon || "mdi:robot", iconColor, title, names, badge);
       body += `
         <div class="chips">
           <div class="chip" style="--c:var(--success-color, #4caf50)">
-            <ha-icon icon="mdi:check-circle-outline"></ha-icon><b>${active}</b> Aktiv
+            <ha-icon icon="mdi:check-circle-outline"></ha-icon><b>${active}</b> ${t.active}
           </div>
           <div class="chip" style="--c:${inactive > 0 ? "var(--secondary-text-color)" : "var(--disabled-text-color)"}">
-            <ha-icon icon="mdi:close-circle-outline"></ha-icon><b>${inactive}</b> Nicht aktiv
+            <ha-icon icon="mdi:close-circle-outline"></ha-icon><b>${inactive}</b> ${t.inactive}
           </div>
         </div>`;
       if (unknown.length) {
-        body += `<div class="warn">Unbekannte Bereiche: ${esc(unknown.join(", "))}</div>`;
+        body += `<div class="warn">${t.unknown_areas}: ${esc(unknown.join(", "))}</div>`;
       }
     }
 
@@ -235,7 +292,7 @@ class AutomationAreaCard extends HTMLElement {
       .map((a) => this._hass.areas?.[a]?.name)
       .filter(Boolean)
       .join(", ");
-    return `${this._config.name || "Automatisierungen"}${names ? " – " + names : ""}`;
+    return `${this._config.name || getTexts(this._hass).title}${names ? " – " + names : ""}`;
   }
 
   async _openPopup() {
@@ -380,7 +437,7 @@ class AutomationAreaCard extends HTMLElement {
 
   _relFallback(iso) {
     try {
-      const rtf = new Intl.RelativeTimeFormat(this._hass.locale?.language || "de", { numeric: "auto" });
+      const rtf = new Intl.RelativeTimeFormat(getLang(this._hass), { numeric: "auto" });
       const diff = (new Date(iso).getTime() - Date.now()) / 1000;
       const units = [["year", 31536000], ["month", 2592000], ["day", 86400], ["hour", 3600], ["minute", 60], ["second", 1]];
       for (const [unit, sec] of units) {
@@ -403,7 +460,7 @@ class AutomationAreaCard extends HTMLElement {
     const showLt = this._config.show_last_triggered !== false;
     const ids = this._automations();
     // Nur neu aufbauen, wenn sich die Zeilen selbst ändern. Sonst gingen Fokus und Animation verloren.
-    const sig = JSON.stringify([showLt, ids.map((id) => {
+    const sig = JSON.stringify([getLang(this._hass), showLt, ids.map((id) => {
       const a = this._hass.states[id].attributes;
       return [id, a.friendly_name, a.icon];
     })]);
@@ -415,11 +472,12 @@ class AutomationAreaCard extends HTMLElement {
   }
 
   _popupRows(ids, showLt) {
+    const t = getTexts(this._hass);
     if (ids.length === 0) {
-      return `<div class="empty">Keine Automatisierungen in den ausgewählten Bereichen.</div>`;
+      return `<div class="empty">${t.no_automations}</div>`;
     }
     const head = `<div class="row head">
-        <div class="name"><b>Alle</b></div>
+        <div class="name"><b>${t.all}</b></div>
         <ha-switch data-toggle="__all__"></ha-switch>
       </div>`;
     return head + ids.map((id) => {
@@ -439,7 +497,8 @@ class AutomationAreaCard extends HTMLElement {
     if (ids.length === 0) return;
     const root = this._popup.root;
     const native = !!customElements.get("ha-switch");
-    const lang = this._hass.locale?.language || "de";
+    const lang = getLang(this._hass);
+    const t = getTexts(this._hass);
     const setSwitch = (sw, on, disabled) => {
       sw.toggleAttribute("checked", on);
       sw.toggleAttribute("disabled", disabled);
@@ -462,10 +521,10 @@ class AutomationAreaCard extends HTMLElement {
       secondary.dataset.lt = lt;
       if (lt) {
         secondary.title = new Date(lt).toLocaleString(lang, { dateStyle: "medium", timeStyle: "medium" });
-        secondary.innerHTML = `Zuletzt ausgelöst: <span class="rel" data-dt="${esc(lt)}">${esc(this._relFallback(lt))}</span>`;
+        secondary.innerHTML = `${t.last_triggered}: <span class="rel" data-dt="${esc(lt)}">${esc(this._relFallback(lt))}</span>`;
       } else {
         secondary.removeAttribute("title");
-        secondary.textContent = "Nie ausgelöst";
+        secondary.textContent = t.never_triggered;
       }
     });
   }
@@ -506,15 +565,7 @@ class AutomationAreaCardEditor extends HTMLElement {
         { name: "show_last_triggered", selector: { boolean: {} } },
         { name: "areas", selector: { area: { multiple: true } } },
       ];
-      form.computeLabel = (s) =>
-        ({
-          name: "Titel",
-          popup_title: "Popup-Titel (leer = automatisch)",
-          icon: "Icon",
-          show_badge: "Badge mit Gesamtzahl anzeigen",
-          show_last_triggered: "Zuletzt ausgelöst im Popup anzeigen",
-          areas: "Bereiche",
-        }[s.name] || s.name);
+      form.computeLabel = (s) => getTexts(this._hass).editor[s.name] || s.name;
       form.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
         this._config = { ...this._config, ...ev.detail.value };
@@ -537,7 +588,7 @@ if (!customElements.get("automation-area-card")) {
   window.customCards.push({
     type: "automation-area-card",
     name: "Automation Area Card",
-    description: "Zeigt Automatisierungen ausgewählter Bereiche; Popup zum Aktivieren/Deaktivieren.",
+    get description() { return getTexts().card_description; },
     preview: false,
   });
 

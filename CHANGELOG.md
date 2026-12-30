@@ -4,6 +4,8 @@ The section of a version is used as the text of its release. Betas such as `1.0.
 
 ## 1.0.7
 
+- Added English; the card follows the language of the Home Assistant profile (German or English)
+- Cards without a title now use a translated default title
 - README translated to English and shortened
 
 ## 1.0.6
