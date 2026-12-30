@@ -1,4 +1,4 @@
-const CARD_VERSION = "1.0.7b1";
+const CARD_VERSION = "1.0.7";
 
 const fireEvent = (node, type, detail = {}) =>
   node.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
