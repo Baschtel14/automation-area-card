@@ -301,25 +301,32 @@ class AutomationAreaCard extends HTMLElement {
     const openMoreInfo = (id) => fireEvent(this, "hass-more-info", { entityId: id });
     const failSafe = () => { if (this._popup) { this._popup.sig = ""; this._renderPopupList(); } };
 
+    const findSwitch = (ev) => ev.composedPath().find((n) => n.dataset && n.dataset.toggle);
+    const toggle = (sw, on) => {
+      const id = sw.dataset.toggle;
+      const target = id === "__all__" ? this._automations() : id;
+      Promise.resolve(this._hass.callService("automation", on ? "turn_on" : "turn_off", { entity_id: target }))
+        .catch(failSafe);
+    };
+
+    root.addEventListener("change", (ev) => {
+      const sw = findSwitch(ev);
+      if (!sw) return;
+      ev.stopPropagation();
+      toggle(sw, sw.checked);
+    });
+
     root.addEventListener("click", (ev) => {
-      const path = ev.composedPath();
-      const sw = path.find((n) => n.dataset && n.dataset.toggle);
+      const sw = findSwitch(ev);
       if (sw) {
         ev.stopPropagation();
-        const id = sw.dataset.toggle;
-        let p;
-        if (id === "__all__") {
-          const ids = this._automations();
-          const anyOn = ids.some((i) => this._hass.states[i].state === "on");
-          p = this._hass.callService("automation", anyOn ? "turn_off" : "turn_on", { entity_id: ids });
-        } else {
-          const on = this._hass.states[id]?.state === "on";
-          p = this._hass.callService("automation", on ? "turn_off" : "turn_on", { entity_id: id });
+        // Der native Schalter meldet sich per "change", nur die Rückfallebene braucht den Klick
+        if (!customElements.get("ha-switch") && !sw.hasAttribute("disabled")) {
+          toggle(sw, !sw.hasAttribute("checked"));
         }
-        Promise.resolve(p).catch(failSafe);
         return;
       }
-      const row = path.find((n) => n.dataset && n.dataset.entity);
+      const row = ev.composedPath().find((n) => n.dataset && n.dataset.entity);
       if (row) openMoreInfo(row.dataset.entity);
     });
 
@@ -389,49 +396,72 @@ class AutomationAreaCard extends HTMLElement {
     if (!p) return;
     const showLt = this._config.show_last_triggered !== false;
     const ids = this._automations();
-    const sig = ids.map((id) => {
-      const s = this._hass.states[id];
-      return `${id}:${s.state}:${s.attributes.friendly_name || ""}:${s.attributes.icon || ""}:${s.attributes.last_triggered || ""}`;
-    }).join("|") + `|${showLt}`;
-    if (sig === p.sig) return;
-    p.sig = sig;
-
-    const lang = this._hass.locale?.language || "de";
-    const anyOn = ids.some((id) => this._hass.states[id].state === "on");
-    let html = "";
-    if (ids.length === 0) {
-      html = `<div class="empty">Keine Automatisierungen in den ausgewählten Bereichen.</div>`;
-    } else {
-      html += `<div class="row head">
-        <div class="name"><b>Alle</b></div>
-        <ha-switch data-toggle="__all__" ${anyOn ? "checked" : ""}></ha-switch>
-      </div>`;
-      for (const id of ids) {
-        const s = this._hass.states[id];
-        const on = s.state === "on";
-        const na = s.state === "unavailable";
-        let secondary = "";
-        if (showLt) {
-          const lt = s.attributes.last_triggered;
-          if (lt) {
-            const abs = new Date(lt).toLocaleString(lang, { dateStyle: "medium", timeStyle: "medium" });
-            secondary = `<div class="secondary" title="${esc(abs)}">Zuletzt ausgelöst:
-              <span class="rel" data-dt="${esc(lt)}">${esc(this._relFallback(lt))}</span></div>`;
-          } else {
-            secondary = `<div class="secondary">Nie ausgelöst</div>`;
-          }
-        }
-        html += `<div class="row ${on ? "on" : ""}" data-entity="${id}" tabindex="0" role="button">
-          <ha-icon icon="${esc(s.attributes.icon || "mdi:robot")}"></ha-icon>
-          <div class="text">
-            <div class="name">${esc(s.attributes.friendly_name || id)}</div>
-            ${secondary}
-          </div>
-          <ha-switch data-toggle="${id}" ${on ? "checked" : ""} ${na ? "disabled" : ""}></ha-switch>
-        </div>`;
-      }
+    // Nur neu aufbauen, wenn sich die Zeilen selbst ändern. Sonst gingen Fokus und Animation verloren.
+    const sig = JSON.stringify([showLt, ids.map((id) => {
+      const a = this._hass.states[id].attributes;
+      return [id, a.friendly_name, a.icon];
+    })]);
+    if (sig !== p.sig) {
+      p.sig = sig;
+      p.root.getElementById("list").innerHTML = this._popupRows(ids, showLt);
     }
-    p.root.getElementById("list").innerHTML = html;
+    this._updatePopupRows(ids, showLt);
+  }
+
+  _popupRows(ids, showLt) {
+    if (ids.length === 0) {
+      return `<div class="empty">Keine Automatisierungen in den ausgewählten Bereichen.</div>`;
+    }
+    const head = `<div class="row head">
+        <div class="name"><b>Alle</b></div>
+        <ha-switch data-toggle="__all__"></ha-switch>
+      </div>`;
+    return head + ids.map((id) => {
+      const a = this._hass.states[id].attributes;
+      return `<div class="row" data-entity="${esc(id)}" tabindex="0" role="button">
+          <ha-icon icon="${esc(a.icon || "mdi:robot")}"></ha-icon>
+          <div class="text">
+            <div class="name">${esc(a.friendly_name || id)}</div>
+            ${showLt ? `<div class="secondary"></div>` : ""}
+          </div>
+          <ha-switch data-toggle="${esc(id)}"></ha-switch>
+        </div>`;
+    }).join("");
+  }
+
+  _updatePopupRows(ids, showLt) {
+    if (ids.length === 0) return;
+    const root = this._popup.root;
+    const native = !!customElements.get("ha-switch");
+    const lang = this._hass.locale?.language || "de";
+    const setSwitch = (sw, on, disabled) => {
+      sw.toggleAttribute("checked", on);
+      sw.toggleAttribute("disabled", disabled);
+      if (native) sw.checked = on;
+    };
+
+    setSwitch(root.querySelector('[data-toggle="__all__"]'),
+      ids.some((id) => this._hass.states[id].state === "on"), false);
+
+    root.querySelectorAll("[data-entity]").forEach((row) => {
+      const s = this._hass.states[row.dataset.entity];
+      const on = s.state === "on";
+      row.classList.toggle("on", on);
+      setSwitch(row.querySelector("ha-switch"), on, s.state === "unavailable");
+      if (!showLt) return;
+
+      const secondary = row.querySelector(".secondary");
+      const lt = s.attributes.last_triggered || "";
+      if (secondary.dataset.lt === lt) return;
+      secondary.dataset.lt = lt;
+      if (lt) {
+        secondary.title = new Date(lt).toLocaleString(lang, { dateStyle: "medium", timeStyle: "medium" });
+        secondary.innerHTML = `Zuletzt ausgelöst: <span class="rel" data-dt="${esc(lt)}">${esc(this._relFallback(lt))}</span>`;
+      } else {
+        secondary.removeAttribute("title");
+        secondary.textContent = "Nie ausgelöst";
+      }
+    });
   }
 
   _closePopup() {
