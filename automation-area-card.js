@@ -528,15 +528,18 @@ class AutomationAreaCardEditor extends HTMLElement {
   }
 }
 
-customElements.define("automation-area-card", AutomationAreaCard);
-customElements.define("automation-area-card-editor", AutomationAreaCardEditor);
+// Schützt vor einem Fehler, wenn die Ressource doppelt eingetragen ist
+if (!customElements.get("automation-area-card")) {
+  customElements.define("automation-area-card", AutomationAreaCard);
+  customElements.define("automation-area-card-editor", AutomationAreaCardEditor);
 
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "automation-area-card",
-  name: "Automation Area Card",
-  description: "Zeigt Automatisierungen ausgewählter Bereiche; Popup zum Aktivieren/Deaktivieren.",
-  preview: false,
-});
+  window.customCards = window.customCards || [];
+  window.customCards.push({
+    type: "automation-area-card",
+    name: "Automation Area Card",
+    description: "Zeigt Automatisierungen ausgewählter Bereiche; Popup zum Aktivieren/Deaktivieren.",
+    preview: false,
+  });
 
-console.info(`%c AUTOMATION-AREA-CARD %c v${CARD_VERSION} `, "background:#03a9f4;color:#fff", "");
+  console.info(`%c AUTOMATION-AREA-CARD %c v${CARD_VERSION} `, "background:#03a9f4;color:#fff", "");
+}
