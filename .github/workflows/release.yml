@@ -1,0 +1,55 @@
+name: Release
+
+# Push a tag like 1.0.6 (or 1.0.6b1 for a beta) to publish a release
+# with the commits since the last one
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
+      - "[0-9]+.[0-9]+.[0-9]+b[0-9]+"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    uses: ./.github/workflows/validate.yml
+
+  release:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Compare the tag with the card version
+        run: |
+          version=$(sed -n 's/^const CARD_VERSION = "\(.*\)";.*$/\1/p' automation-area-card.js)
+          if [ "$TAG" != "$version" ]; then
+            echo "::error::Tag $TAG does not match CARD_VERSION $version in automation-area-card.js"
+            exit 1
+          fi
+
+      - name: Publish the release
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::notice::Release $TAG already exists, it is not changed"
+            exit 0
+          fi
+          # A beta lists the changes since the last tag, a stable release those since the last stable one
+          if [[ "$TAG" == *b* ]]; then
+            args=(--prerelease)
+            previous=$(git describe --tags --abbrev=0 --match '[0-9]*' "$TAG^")
+          else
+            args=(--latest)
+            previous=$(git describe --tags --abbrev=0 --match '[0-9]*' --exclude '*b*' "$TAG^")
+          fi
+          git log --no-merges --reverse --format='- %s' "$previous..$TAG" > "$RUNNER_TEMP/commits.md"
+          gh release create "$TAG" automation-area-card.js --verify-tag --title "v$TAG" \
+            --generate-notes --notes-start-tag "$previous" --notes-file "$RUNNER_TEMP/commits.md" "${args[@]}"

@@ -2,6 +2,8 @@
 
 Eine Home-Assistant-Dashboard-Karte, die Automatisierungen ausgewählter Bereiche (Areas) zusammenfasst. Sie sieht aus wie eine Standard-Tile-Karte und zeigt, wie viele Automatisierungen aktiv und nicht aktiv sind. Ein Tipp auf die Karte öffnet ein Popup, in dem sich jede Automatisierung per Schalter ein- und ausschalten lässt. Ein Tipp auf eine Zeile öffnet das Standard-Detailfenster von Home Assistant.
 
+![Karte und Popup im hellen und dunklen Design](docs/uebersicht.png)
+
 ## Funktionen
 
 - Visueller Editor mit Mehrfachauswahl der Bereiche
