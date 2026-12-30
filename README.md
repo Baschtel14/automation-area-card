@@ -4,6 +4,9 @@ Eine Home-Assistant-Dashboard-Karte, die Automatisierungen ausgewählter Bereich
 
 ![Karte und Popup im hellen und dunklen Design](docs/uebersicht.png)
 
+> [!NOTE]
+> This project is mainly developed by AI.
+
 ## Funktionen
 
 - Visueller Editor mit Mehrfachauswahl der Bereiche
@@ -21,7 +24,13 @@ Eine Home-Assistant-Dashboard-Karte, die Automatisierungen ausgewählter Bereich
 - Home Assistant 2026.3 oder neuer wird empfohlen. Das Popup nutzt interne Dialog-Komponenten von Home Assistant, die sich mit 2026.3 geändert haben. Auf älteren Versionen greift eine Rückfallebene, die Darstellung kann dort abweichen.
 - HACS
 
-## Installation über HACS
+## Installation
+
+### Marketplace
+
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Baschtel14&repository=automation-area-card&category=dashboard)
+
+### HACS
 
 1. HACS öffnen und oben rechts auf die drei Punkte klicken.
 2. **Benutzerdefinierte Repositories** wählen.
@@ -116,6 +125,6 @@ dialog.style.setProperty("--ha-bottom-sheet-max-height", "90vh");
 
 Die Karte verwendet interne Komponenten von Home Assistant (`ha-dialog`, `ha-adaptive-dialog`, `ha-switch`, `ha-ripple`). Diese sind keine öffentliche, stabile Schnittstelle. Nach einem Home-Assistant-Update kann sich die Darstellung ändern. 
 
-## Lizenz
+## License
 
-MIT
+[MIT](LICENSE) © 2026 Baschtel14
